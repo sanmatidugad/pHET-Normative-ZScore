@@ -32,7 +32,7 @@
 <header class="head">
   <h1>How a normative z-score is calculated</h1>
   <p class="note"><b>Illustrative data.</b> In the study: <i>volume ~ GA + GA&sup2; + fetal sex + site</i>,
-     fit on healthy controls only, 114 regional volumes.</p>
+     fit on healthy controls only, with the residual SD modelled on GA, across 114 regional volumes.</p>
 </header>
 
 <style>
@@ -82,7 +82,7 @@
       <div class="step" data-step="3"><div class="n">3</div><div>
         <h3>Take the residual</h3><p>observed volume &minus; predicted volume</p></div></div>
       <div class="step" data-step="4"><div class="n">4</div><div>
-        <h3>Divide by the HC residual SD</h3><p>z = residual &divide; SD of the HC residuals</p></div></div>
+        <h3>Divide by the HC residual SD at that GA</h3><p>z = residual &divide; SD(GA), because the healthy spread widens across gestation</p></div></div>
     </div>
   </div>
 
@@ -113,7 +113,7 @@
         <div class="row" id="rPred"><span class="k">Predicted by the HC model</span><span class="v" id="vPred"></span></div>
         <div class="row" id="rObs"><span class="k">Observed volume</span><span class="v" id="vObs"></span></div>
         <div class="row" id="rRes"><span class="k">Residual, observed &minus; predicted</span><span class="v" id="vRes"></span></div>
-        <div class="row" id="rSD"><span class="k">SD of HC residuals</span><span class="v" id="vSD"></span></div>
+        <div class="row" id="rSD"><span class="k">HC residual SD at this GA</span><span class="v" id="vSD"></span></div>
         <div class="row z" id="rZ"><span class="k">Normative<br>z-score</span>
           <span style="text-align:right"><span class="v" id="vZ"></span>
           <span style="display:block;font-size:11px;color:var(--muted)" id="eqZ"></span></span></div>
@@ -127,7 +127,7 @@
       <svg id="dist" viewBox="0 0 400 124" role="img" aria-label="Normal distribution with the current z-score marked"></svg>
       <p class="pct" id="pctTxt"></p>
       <label class="toggle"><input type="checkbox" id="naive">
-        <span><b>Ignore gestational age.</b> Score against the overall mean instead of the model.</span></label>
+        <span><b>Ignore gestational age.</b> Score against one overall mean and one fixed SD.</span></label>
     </div>
   </div>
 </div>
@@ -146,7 +146,8 @@
 
   // ---------- plot geometry ----------
   const S={w:700,h:316,l:52,r:18,t:14,b:40};
-  const GA0=27.6, GA1=39.4, SD=1.55;
+  const GA0=27.6, GA1=39.4;
+  const sdAt=g=>1.15*Math.exp(0.058*(g-28));   // HC residual SD, modelled on GA
   const curve=g=>11+1.05*(g-28)+0.035*Math.pow(g-28,2);
   const V0=6.0, V1=31.5;
   const X=g=>S.l+(g-GA0)/(GA1-GA0)*(S.w-S.l-S.r);
@@ -176,22 +177,22 @@
   });
 
   const gHC=document.getElementById('gHC'), hc=[];
-  for(let i=0;i<74;i++){const g=28+rnd()*11; hc.push({g:g,v:curve(g)+gauss()*SD});}
+  for(let i=0;i<74;i++){const g=28+rnd()*11; hc.push({g:g,v:curve(g)+gauss()*sdAt(g)});}
   hc.forEach(p=>gHC.appendChild(el('circle',{cx:X(p.g),cy:Y(p.v),r:4,fill:'#9ECBE8',stroke:'#fff','stroke-width':.9})));
 
   const pathFor=()=>{let d='';for(let g=28;g<=39.001;g+=0.1){d+=(d?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)).toFixed(1);}return d;};
   const bandFor=k=>{let up='',dn='';
-    for(let g=28;g<=39.001;g+=0.1){up+=(up?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)+k*SD).toFixed(1);}
-    for(let g=39;g>=27.999;g-=0.1){dn+='L'+X(g).toFixed(1)+' '+Y(curve(g)-k*SD).toFixed(1);}
+    for(let g=28;g<=39.001;g+=0.1){up+=(up?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)+k*sdAt(g)).toFixed(1);}
+    for(let g=39;g>=27.999;g-=0.1){dn+='L'+X(g).toFixed(1)+' '+Y(curve(g)-k*sdAt(g)).toFixed(1);}
     return up+dn+'Z';};
   const gBands=document.getElementById('gBands');
   gBands.appendChild(el('path',{d:bandFor(2),fill:'#00B4ED','fill-opacity':.10}));
   gBands.appendChild(el('path',{d:bandFor(1),fill:'#00B4ED','fill-opacity':.18}));
-  const bl=el('text',{x:X(38.8),y:Y(curve(38.8)+1.45*SD),'font-size':11.5,fill:'#2b7fab','text-anchor':'end'});
-  bl.textContent='± 1 SD'; gBands.appendChild(bl);
+  const bl=el('text',{x:X(38.8),y:Y(curve(38.8)+1.30*sdAt(38.8)),'font-size':11.5,fill:'#2b7fab','text-anchor':'end'});
+  bl.textContent='± 1 SD at that GA'; gBands.appendChild(bl);
   document.getElementById('curve').setAttribute('d',pathFor());
 
-  let ga=34.4, obs=curve(34.4)-2.45*SD, step=4, naive=false;
+  let ga=34.4, obs=curve(34.4)-2.45*sdAt(34.4), step=4, naive=false;
   const meanAll=hc.reduce((a,p)=>a+p.v,0)/hc.length;
   const sdAll=Math.sqrt(hc.reduce((a,p)=>a+Math.pow(p.v-meanAll,2),0)/(hc.length-1));
   const caseDot=document.getElementById('caseDot'), predDot=document.getElementById('predDot'),
@@ -240,7 +241,7 @@
 
   function draw(){
     const pred = naive ? meanAll : curve(ga);
-    const sd   = naive ? sdAll : SD;
+    const sd   = naive ? sdAll : sdAt(ga);
     const res  = obs - pred, z = res/sd;
     caseDot.setAttribute('cx',X(ga)); caseDot.setAttribute('cy',Y(obs));
     predDot.setAttribute('cx',X(ga)); predDot.setAttribute('cy',Y(pred));
