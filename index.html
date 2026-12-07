@@ -1,1217 +1,303 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Normative Z-scores — FRIEND Lab</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background-color: #ffffff;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      color: #1f2937;
-    }
-
-    /* Full-viewport centered wrapper for 12" x 6" (2:1) slide viewer fit */
-    #viewport-wrapper {
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* Exact 1152px x 576px (12in x 6in @ 96dpi) fixed stage */
-    #slide-stage {
-      width: 1152px;
-      height: 576px;
-      background: #ffffff;
-      padding: 14px 18px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      transform-origin: center center;
-      flex-shrink: 0;
-    }
-
-    /* Step Cards matching FRIEND Lab light-blue style */
-    .step-card {
-      background-color: #edf5fb;
-      border: 1.5px solid #1e6091;
-      border-radius: 10px;
-      padding: 8px 11px;
-      display: flex;
-      align-items: flex-start;
-      gap: 9px;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-    }
-
-    .step-card:hover {
-      background-color: #e2effa;
-    }
-
-    .step-card.active {
-      background-color: #e1effb;
-      border: 2px solid #0b4a75;
-      box-shadow: 0 2px 8px rgba(11, 74, 117, 0.16);
-    }
-
-    .step-card.inactive {
-      opacity: 0.78;
-    }
-
-    .step-badge {
-      width: 24px;
-      height: 24px;
-      min-width: 24px;
-      border-radius: 9999px;
-      background-color: #0b4a75;
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 12.5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: 1px;
-    }
-
-    /* Segmented toggle buttons */
-    .seg-btn {
-      flex: 1;
-      padding: 4px 8px;
-      font-size: 11.5px;
-      font-weight: 600;
-      border-radius: 6px;
-      color: #475569;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .seg-btn.active {
-      background: #0b4a75;
-      color: #ffffff;
-      box-shadow: 0 1px 2px rgba(11, 74, 117, 0.25);
-    }
-
-    /* Draggable SVG dot cursor */
-    #chd-handle {
-      cursor: grab;
-      touch-action: none;
-    }
-
-    #chd-handle.dragging {
-      cursor: grabbing;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Normative Z-Score Is Calculated</title>
+<style>
+  /* fixed 1152x576 stage (12in x 6in at 96dpi), scaled to fit any frame */
+  :root{--navy:#004877;--navy2:#005A97;--cyan:#00B4ED;--red:#EE2C3C;
+        --ink:#1f2937;--muted:#6b7280;--line:#dfe6ec;--surface:#fff;--bg:#f4f7fa}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);
+    font-family:"Segoe UI",Calibri,system-ui,-apple-system,sans-serif;color:var(--ink);line-height:1.4}
+  #stage{position:absolute;top:0;left:0;width:1152px;height:576px;transform-origin:top left;
+    padding:16px 18px;display:flex;flex-direction:column}
+  svg{display:block;width:100%;height:auto;touch-action:none}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+  .lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--navy2);font-weight:700}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <div id="viewport-wrapper">
-    <div id="slide-stage">
+<div id="stage">
 
-      <!-- 1. COMPACT TOP BAR (~36px) -->
-      <header class="flex items-center justify-between h-[36px] shrink-0 border-b border-slate-200 pb-1.5">
-        <div class="flex items-baseline gap-3">
-          <h1 class="text-[24px] font-extrabold tracking-tight leading-none" style="color: #0b4a75;">
-            Normative Z-scores
-          </h1>
-        </div>
+<style>
+  .head{display:flex;align-items:baseline;gap:16px;border-left:4px solid var(--cyan);
+        padding-left:11px;margin-bottom:11px;flex:0 0 auto}
+  .head h1{font-size:19px;margin:0;color:var(--navy);white-space:nowrap}
+  .head .note{font-size:11px;color:var(--muted);margin:0 0 0 auto;text-align:right;line-height:1.35}
+  .head .note b{color:var(--ink)}
+</style>
+<header class="head">
+  <h1>How a normative z-score is calculated</h1>
+  <p class="note"><b>Illustrative data.</b> In the study: <i>volume ~ GA + GA&sup2; + fetal sex + site</i>,
+     fit on healthy controls only, 114 regional volumes.</p>
+</header>
 
-        <div class="flex items-center gap-4">
-          <!-- Legend -->
-          <div class="flex items-center gap-3.5 text-[11.5px] font-medium text-slate-600">
-            <span class="flex items-center gap-1.5">
-              <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#3b82f6;"></span>
-              Healthy Control (HC)
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0.5 rounded" style="background:#0b4a75;"></span>
-              HC Growth Curve ± 1–2 SD
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#d9483b;"></span>
-              CHD Fetus
-            </span>
-          </div>
+<style>
+  .main{display:grid;grid-template-columns:712px 1fr;gap:14px;flex:1 1 auto;min-height:0}
+  .left{display:flex;flex-direction:column;gap:11px;min-height:0}
+  .plot{padding:9px 12px 4px;flex:0 0 auto}
+  .right{display:flex;flex-direction:column;gap:11px;min-height:0}
+</style>
+<div class="main">
 
-          <!-- Compact Reset Button -->
-          <button id="reset-btn"
-            class="px-2.5 py-1 text-[11.5px] font-semibold rounded-md border border-slate-300 text-slate-700 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 transition cursor-pointer">
-            Reset
-          </button>
-        </div>
-      </header>
+  <div class="left">
+    <div class="card plot">
+      <svg id="plot" viewBox="0 0 700 316" role="img" aria-label="Healthy control brain volumes against gestational age with the normative curve and one CHD fetus">
+        <g id="gBands" opacity="0"></g>
+        <g id="gAxes"></g>
+        <g id="gHC" opacity="0"></g>
+        <path id="curve" opacity="0" fill="none" stroke="#004877" stroke-width="2.8"/>
+        <g id="gCase" opacity="0">
+          <line id="resLine" stroke="#EE2C3C" stroke-width="2.3" stroke-dasharray="6 4"/>
+          <text id="resLabel" fill="#EE2C3C" font-size="12" font-weight="700" text-anchor="end"></text>
+          <circle id="predDot" r="6" fill="#fff" stroke="#004877" stroke-width="2.2"/>
+          <circle id="caseDot" r="10" fill="#EE2C3C" stroke="#fff" stroke-width="2.4" style="cursor:grab"/>
+        </g>
+        <text x="378" y="311" text-anchor="middle" font-size="12.5" fill="#6b7280">Gestational age at MRI (weeks)</text>
+        <text x="13" y="150" text-anchor="middle" font-size="12.5" fill="#6b7280" transform="rotate(-90 13 150)">Regional brain volume</text>
+      </svg>
+    </div>
 
-      <!-- 2. TWO-COLUMN MAIN BODY (502px tall) -->
-      <main class="grid grid-cols-[738px_364px] gap-[14px] h-[502px] shrink-0">
-
-        <!-- LEFT COLUMN: Graph on Top + Four Steps Panel on Bottom-Left -->
-        <section class="flex flex-col gap-[10px] h-full">
-
-          <!-- TOP-LEFT: Interactive Fetal Brain Growth Curve SVG Plot (~326px) -->
-          <div class="relative w-full h-[326px] bg-white border border-slate-200 rounded-[10px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <svg id="growth-svg" viewBox="0 0 738 326" width="738" height="326" class="block w-full h-full">
-              <defs>
-                <filter id="dot-shadow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0f172a" flood-opacity="0.25"/>
-                </filter>
-                <marker id="arrow-up-red" viewBox="0 0 8 8" refX="4" refY="2" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M1,6 L4,1 L7,6 Z" fill="#d9483b" />
-                </marker>
-                <marker id="arrow-down-red" viewBox="0 0 8 8" refX="4" refY="6" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M1,2 L4,7 L7,2 Z" fill="#d9483b" />
-                </marker>
-                <marker id="arrow-up-teal" viewBox="0 0 8 8" refX="4" refY="2" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M1,6 L4,1 L7,6 Z" fill="#0d9488" />
-                </marker>
-                <marker id="arrow-down-teal" viewBox="0 0 8 8" refX="4" refY="6" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M1,2 L4,7 L7,2 Z" fill="#0d9488" />
-                </marker>
-              </defs>
-
-              <!-- Plot background -->
-              <rect x="76" y="18" width="640" height="264" fill="#ffffff" />
-
-              <!-- Grid lines & Axes layer -->
-              <g id="axes-layer"></g>
-
-              <!-- Shaded ±2 SD and ±1 SD bands + HC quadratic curve -->
-              <g id="model-layer"></g>
-
-              <!-- HC Scatter dots -->
-              <g id="hc-dots-layer"></g>
-
-              <!-- Background CHD Scatter dots (Steps 2-4) -->
-              <g id="chd-bg-dots-layer"></g>
-
-              <!-- Step 2-4 Overlays: projection line, residual bracket, SD reference bracket, callout pills -->
-              <g id="overlay-layer"></g>
-
-              <!-- Highlighted Interactive Draggable Red CHD Fetus -->
-              <g id="chd-handle" filter="url(#dot-shadow)">
-                <circle id="chd-outer-ring" cx="0" cy="0" r="13" fill="#d9483b" fill-opacity="0.16" />
-                <circle id="chd-dot" cx="0" cy="0" r="8" fill="#d9483b" stroke="#ffffff" stroke-width="2.2" />
-              </g>
-            </svg>
-          </div>
-
-          <!-- BOTTOM-LEFT: Four Steps Panel (2x2 Grid, ~166px) -->
-          <div id="steps-grid" class="grid grid-cols-2 grid-rows-2 gap-[8px] h-[166px] shrink-0">
-
-            <!-- Step 1 -->
-            <div class="step-card" data-step="1">
-              <div class="step-badge">1</div>
-              <div class="min-w-0">
-                <div class="text-[13px] font-bold leading-snug" style="color: #0b4a75;">
-                  Fit on healthy controls only
-                </div>
-                <div class="text-[11.5px] leading-snug text-slate-800 mt-0.5 font-medium">
-                  volume ~ GA + GA² + sex + site
-                </div>
-              </div>
-            </div>
-
-            <!-- Step 2 -->
-            <div class="step-card" data-step="2">
-              <div class="step-badge">2</div>
-              <div class="min-w-0">
-                <div class="text-[13px] font-bold leading-snug" style="color: #0b4a75;">
-                  Predict every fetus
-                </div>
-                <div class="text-[11.5px] leading-snug text-slate-800 mt-0.5">
-                  the HC model is projected onto the CHD fetuses, never refit on them
-                </div>
-              </div>
-            </div>
-
-            <!-- Step 3 -->
-            <div class="step-card" data-step="3">
-              <div class="step-badge">3</div>
-              <div class="min-w-0">
-                <div class="text-[13px] font-bold leading-snug" style="color: #0b4a75;">
-                  Take the residual
-                </div>
-                <div class="text-[11.5px] leading-snug text-slate-800 mt-0.5">
-                  observed volume − predicted volume
-                </div>
-              </div>
-            </div>
-
-            <!-- Step 4 -->
-            <div class="step-card active" data-step="4">
-              <div class="step-badge">4</div>
-              <div class="min-w-0">
-                <div class="text-[13px] font-bold leading-snug" style="color: #0b4a75;">
-                  Divide by the HC residual SD
-                </div>
-                <div class="text-[11.5px] leading-tight text-slate-800 mt-0.5">
-                  z = residual ÷ SD of the HC residuals
-                </div>
-                <div class="text-[11px] leading-tight text-slate-700 mt-0.5">
-                  in HC this returns mean ≈ 0 and SD ≈ 1
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        <!-- RIGHT COLUMN: Live Calculation & Distribution Sidebar (364px wide, 502px tall) -->
-        <aside class="flex flex-col justify-between gap-[9px] h-full">
-
-          <!-- Card 1: Normative Z-Score Hero Readout -->
-          <div id="hero-card" class="rounded-[10px] border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex flex-col justify-center">
-            <div class="flex items-center justify-between">
-              <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
-                CHD Fetus Normative Z-Score
-              </span>
-              <span id="z-status-pill" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
-                Below Norm
-              </span>
-            </div>
-            <div class="flex items-baseline gap-2.5 mt-0.5">
-              <span id="hero-z-value" class="text-[30px] font-extrabold leading-none tracking-tight" style="color:#d9483b;">
-                z = −2.02
-              </span>
-            </div>
-            <div id="hero-z-desc" class="text-[11.5px] font-medium text-slate-600 mt-1">
-              2.02 SD below healthy norm for GA
-            </div>
-          </div>
-
-          <!-- Card 2: Live Equation & Values Table -->
-          <div class="rounded-[10px] border border-slate-200 bg-white px-3.5 py-2.5 flex flex-col gap-1.5">
-            <div class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1">
-              Live Model Calculation
-            </div>
-
-            <div class="grid grid-cols-[1fr_auto] gap-y-1 text-[12px]">
-              <span class="text-slate-600">Gestational Age</span>
-              <span id="val-ga" class="font-semibold text-slate-900 tabular-nums">34.5 wks</span>
-
-              <span class="text-slate-600">Observed Volume</span>
-              <span id="val-obs" class="font-semibold tabular-nums" style="color:#d9483b;">15.8e-05</span>
-
-              <span class="text-slate-600">Predicted Volume (HC)</span>
-              <span id="val-pred" class="font-semibold tabular-nums" style="color:#0b4a75;">20.1e-05</span>
-
-              <span class="text-slate-600">Residual (Obs − Pred)</span>
-              <span id="val-res" class="font-semibold tabular-nums" style="color:#d9483b;">−4.3e-05</span>
-
-              <span class="text-slate-600">HC Residual SD</span>
-              <span id="val-sd" class="font-semibold text-slate-900 tabular-nums">2.1e-05</span>
-            </div>
-
-            <!-- Live Formula Box -->
-            <div class="mt-1 rounded-md px-2.5 py-1.5 text-center font-semibold text-[11.5px] tabular-nums"
-                 style="background-color:#edf5fb; border: 1px solid #bfdbfe; color:#0b4a75;">
-              <span id="live-formula">z = (−4.3e-05) ÷ (2.1e-05) = −2.02</span>
-            </div>
-          </div>
-
-          <!-- Card 3: Compact Covariate Selector -->
-          <div class="rounded-[10px] border border-slate-200 bg-white px-3.5 py-2 flex items-center justify-between gap-2.5">
-            <div class="flex-1">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fetal Sex</div>
-              <div class="flex bg-slate-100 p-0.5 rounded-lg" id="sex-toggle">
-                <button class="seg-btn active" data-sex="Male">Male</button>
-                <button class="seg-btn" data-sex="Female">Female</button>
-              </div>
-            </div>
-            <div class="w-[1px] h-9 bg-slate-200"></div>
-            <div class="flex-1">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Scan Site</div>
-              <div class="flex bg-slate-100 p-0.5 rounded-lg" id="site-toggle">
-                <button class="seg-btn active" data-site="CHLA">CHLA</button>
-                <button class="seg-btn" data-site="UTSW">UTSW</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card 4: Standard Normal Distribution Mini-Plot -->
-          <div class="rounded-[10px] border border-slate-200 bg-white px-3 py-2 flex flex-col">
-            <div class="flex items-center justify-between mb-0.5">
-              <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
-                HC Reference Distribution (Mean = 0, SD = 1)
-              </span>
-            </div>
-            <svg id="norm-svg" viewBox="0 0 338 96" width="338" height="96" class="block w-full h-[96px]">
-              <g id="norm-zones"></g>
-              <path id="norm-curve" fill="none" stroke="#0b4a75" stroke-width="2" />
-              <g id="norm-axis"></g>
-              <!-- Live red marker -->
-              <line id="norm-marker-line" x1="0" y1="12" x2="0" y2="74" stroke="#d9483b" stroke-width="2" stroke-dasharray="3,2" />
-              <circle id="norm-marker-dot" cx="0" cy="0" r="4.5" fill="#d9483b" stroke="#ffffff" stroke-width="1.5" />
-              <g id="norm-marker-pill"></g>
-            </svg>
-          </div>
-
-        </aside>
-      </main>
+    <style>
+      .stepgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:1 1 auto;min-height:0}
+      .step{display:flex;gap:9px;align-items:flex-start;padding:8px 11px;cursor:pointer;
+            border:1.5px solid var(--line);border-radius:11px;background:var(--surface);
+            opacity:.5;transition:all .3s}
+      .step:hover{border-color:var(--cyan);opacity:.85}
+      .step.done{opacity:1}
+      .step.on{opacity:1;border-color:var(--navy2);background:#f1f8fd}
+      .step .n{flex:0 0 auto;width:21px;height:21px;border-radius:50%;background:var(--navy);
+               color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+      .step h3{margin:0;font-size:13.5px;color:var(--navy)}
+      .step p{margin:1px 0 0;font-size:11.5px;color:var(--ink)}
+    </style>
+    <div class="stepgrid" id="stepgrid">
+      <div class="step" data-step="1"><div class="n">1</div><div>
+        <h3>Fit on healthy controls only</h3><p>volume ~ GA + GA&sup2; + sex + site</p></div></div>
+      <div class="step" data-step="2"><div class="n">2</div><div>
+        <h3>Predict every fetus</h3><p>the HC model is projected onto the CHD fetuses, never refit on them</p></div></div>
+      <div class="step" data-step="3"><div class="n">3</div><div>
+        <h3>Take the residual</h3><p>observed volume &minus; predicted volume</p></div></div>
+      <div class="step" data-step="4"><div class="n">4</div><div>
+        <h3>Divide by the HC residual SD</h3><p>z = residual &divide; SD of the HC residuals</p></div></div>
     </div>
   </div>
 
-  <script>
-    (function () {
-      /* =========================================================
-       * 1. RESPONSIVE 12" x 6" (1152 x 576) STAGE SCALING
-       * ========================================================= */
-      const STAGE_W = 1152;
-      const STAGE_H = 576;
-      const stageEl = document.getElementById('slide-stage');
-      const wrapperEl = document.getElementById('viewport-wrapper');
-
-      function updateScale() {
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const scale = Math.min(vw / STAGE_W, vh / STAGE_H);
-        stageEl.style.transform = `scale(${scale})`;
-      }
-
-      window.addEventListener('resize', updateScale);
-      if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(updateScale).observe(wrapperEl);
-      }
-      updateScale();
-
-      /* =========================================================
-       * 2. MODEL PARAMETERS & DETERMINISTIC SYNTHETIC DATA
-       * ========================================================= */
-      const HC_SD = 2.1; // in units of 1e-05 (2.1e-05)
-
-      // State
-      const state = {
-        step: 4,            // Default to Step 4 so full graphic is visible on load
-        sex: 'Male',        // 'Male' (+0.5) | 'Female' (-0.5)
-        site: 'CHLA',       // 'CHLA' (+0.4) | 'UTSW' (-0.4)
-        chdGA: 34.5,
-        chdVol: 15.8        // in units of 1e-05 -> 15.8e-05
-      };
-
-      const INITIAL_STATE = { ...state };
-
-      function getSexOffset(sex) {
-        return sex === 'Male' ? 0.5 : -0.5;
-      }
-
-      function getSiteOffset(site) {
-        return site === 'CHLA' ? 0.4 : -0.4;
-      }
-
-      // Quadratic normative growth curve: volume ~ GA + GA^2 + sex + site
-      function predictVolume(ga, sex = state.sex, site = state.site) {
-        const d = ga - 28;
-        return 11.2 + 0.95 * d + 0.042 * d * d + getSexOffset(sex) + getSiteOffset(site);
-      }
-
-      // Deterministic PRNG (Mulberry32) for consistent publication-ready scatter
-      function mulberry32(seed) {
-        return function () {
-          let t = (seed += 0x6d2b79f5);
-          t = Math.imul(t ^ (t >>> 15), t | 1);
-          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      }
-
-      function randNormal(rng) {
-        const u1 = Math.max(1e-6, rng());
-        const u2 = rng();
-        return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      }
-
-      // Generate ~48 realistic HC dots within 10e-05 to 30e-05
-      const hcRng = mulberry32(202604);
-      const hcPoints = [];
-      for (let i = 0; i < 48; i++) {
-        const ga = 28.2 + (i / 47) * 10.4 + (hcRng() - 0.5) * 0.35;
-        const clampedGA = Math.max(28.15, Math.min(38.8, ga));
-        const sex = hcRng() > 0.4 ? 'Male' : 'Female';
-        const site = hcRng() > 0.25 ? 'CHLA' : 'UTSW';
-        const z = Math.max(-2.1, Math.min(2.1, randNormal(hcRng) * 0.92));
-        const basePred = predictVolume(clampedGA, 'Male', 'CHLA');
-        const vol = Math.max(10.4, Math.min(29.4, basePred + z * HC_SD));
-        hcPoints.push({ ga: clampedGA, vol, sex, site, z });
-      }
-
-      // Generate ~16 background CHD dots (slightly wider spread & lower mean)
-      const chdRng = mulberry32(88421);
-      const chdBgPoints = [];
-      for (let i = 0; i < 16; i++) {
-        const ga = 28.6 + (i / 15) * 9.8 + (chdRng() - 0.5) * 0.45;
-        const clampedGA = Math.max(28.3, Math.min(38.7, ga));
-        const z = Math.max(-2.7, Math.min(1.6, -0.75 + randNormal(chdRng) * 1.25));
-        const basePred = predictVolume(clampedGA, 'Male', 'CHLA');
-        const vol = Math.max(10.5, Math.min(29.2, basePred + z * HC_SD));
-        chdBgPoints.push({ ga: clampedGA, vol });
-      }
-
-      /* =========================================================
-       * 3. SVG COORDINATE MAPPING (GROWTH PLOT)
-       * ========================================================= */
-      const svg = document.getElementById('growth-svg');
-      const PLOT = {
-        left: 76,
-        right: 716,
-        top: 18,
-        bottom: 282,
-        gaMin: 28,
-        gaMax: 39,
-        volMin: 10,
-        volMax: 30
-      };
-
-      const xScale = (ga) => PLOT.left + ((ga - PLOT.gaMin) / (PLOT.gaMax - PLOT.gaMin)) * (PLOT.right - PLOT.left);
-      const yScale = (vol) => PLOT.bottom - ((vol - PLOT.volMin) / (PLOT.volMax - PLOT.volMin)) * (PLOT.bottom - PLOT.top);
-      const xInv = (px) => PLOT.gaMin + ((px - PLOT.left) / (PLOT.right - PLOT.left)) * (PLOT.gaMax - PLOT.gaMin);
-      const yInv = (py) => PLOT.volMin + ((PLOT.bottom - py) / (PLOT.bottom - PLOT.top)) * (PLOT.volMax - PLOT.volMin);
-
-      const SVG_NS = 'http://www.w3.org/2000/svg';
-      function createSvgEl(tag, attrs = {}) {
-        const el = document.createElementNS(SVG_NS, tag);
-        for (const [k, v] of Object.entries(attrs)) {
-          el.setAttribute(k, v);
-        }
-        return el;
-      }
-
-      // Formatting helpers
-      function fmtMinus(val, decimals = 1) {
-        const fixed = Math.abs(val).toFixed(decimals);
-        return val < -1e-9 ? `−${fixed}` : fixed;
-      }
-
-      function fmtVol(val) {
-        return `${val.toFixed(1)}e-05`;
-      }
-
-      function fmtSignedVol(val) {
-        const sign = val < -0.05 ? '−' : val > 0.05 ? '+' : '';
-        return `${sign}${Math.abs(val).toFixed(1)}e-05`;
-      }
-
-      /* =========================================================
-       * 4. RENDER STATIC AXES & GRID
-       * ========================================================= */
-      function renderAxes() {
-        const g = document.getElementById('axes-layer');
-        g.innerHTML = '';
-
-        // Horizontal grid lines & Y-axis ticks (10e-05 to 30e-05)
-        const yTicks = [10, 15, 20, 25, 30];
-        yTicks.forEach((v) => {
-          const y = yScale(v);
-          g.appendChild(createSvgEl('line', {
-            x1: PLOT.left, y1: y, x2: PLOT.right, y2: y,
-            stroke: v === 10 ? '#94a3b8' : '#e2e8f0',
-            'stroke-width': v === 10 ? 1.2 : 1
-          }));
-
-          const label = createSvgEl('text', {
-            x: PLOT.left - 8,
-            y: y + 3.5,
-            'text-anchor': 'end',
-            'font-size': '11',
-            'font-weight': '500',
-            fill: '#475569'
-          });
-          label.textContent = `${v}e-05`;
-          g.appendChild(label);
-        });
-
-        // Vertical grid lines & X-axis ticks (28 to 38)
-        const xTicks = [28, 30, 32, 34, 36, 38];
-        xTicks.forEach((ga) => {
-          const x = xScale(ga);
-          g.appendChild(createSvgEl('line', {
-            x1: x, y1: PLOT.top, x2: x, y2: PLOT.bottom,
-            stroke: ga === 28 ? '#94a3b8' : '#f1f5f9',
-            'stroke-width': ga === 28 ? 1.2 : 1
-          }));
-
-          // Tick mark
-          g.appendChild(createSvgEl('line', {
-            x1: x, y1: PLOT.bottom, x2: x, y2: PLOT.bottom + 4,
-            stroke: '#64748b', 'stroke-width': 1
-          }));
-
-          const label = createSvgEl('text', {
-            x: x,
-            y: PLOT.bottom + 17,
-            'text-anchor': 'middle',
-            'font-size': '11',
-            'font-weight': '500',
-            fill: '#475569'
-          });
-          label.textContent = ga;
-          g.appendChild(label);
-        });
-
-        // Axis borders
-        g.appendChild(createSvgEl('line', {
-          x1: PLOT.left, y1: PLOT.top, x2: PLOT.left, y2: PLOT.bottom,
-          stroke: '#64748b', 'stroke-width': 1.2
-        }));
-        g.appendChild(createSvgEl('line', {
-          x1: PLOT.left, y1: PLOT.bottom, x2: PLOT.right, y2: PLOT.bottom,
-          stroke: '#64748b', 'stroke-width': 1.2
-        }));
-
-        // X-axis title
-        const xTitle = createSvgEl('text', {
-          x: (PLOT.left + PLOT.right) / 2,
-          y: 316,
-          'text-anchor': 'middle',
-          'font-size': '12',
-          'font-weight': '600',
-          fill: '#334155'
-        });
-        xTitle.textContent = 'Gestational Age at MRI (weeks)';
-        g.appendChild(xTitle);
-
-        // Y-axis title
-        const yTitle = createSvgEl('text', {
-          x: 16,
-          y: (PLOT.top + PLOT.bottom) / 2,
-          'text-anchor': 'middle',
-          'font-size': '12',
-          'font-weight': '600',
-          fill: '#334155',
-          transform: `rotate(-90 16 ${(PLOT.top + PLOT.bottom) / 2})`
-        });
-        yTitle.textContent = 'Regional Volume';
-        g.appendChild(yTitle);
-      }
-
-      /* =========================================================
-       * 5. RENDER MODEL CURVE, SD BANDS & SCATTER DOTS
-       * ========================================================= */
-      function renderModelAndDots() {
-        const modelG = document.getElementById('model-layer');
-        modelG.innerHTML = '';
-
-        const steps = 60;
-        const gas = [];
-        for (let i = 0; i <= steps; i++) {
-          gas.push(PLOT.gaMin + (i / steps) * (PLOT.gaMax - PLOT.gaMin));
-        }
-
-        const buildBandPath = (sdMult) => {
-          const upper = gas.map((g) => {
-            const v = Math.min(PLOT.volMax, Math.max(PLOT.volMin, predictVolume(g) + sdMult * HC_SD));
-            return `${xScale(g).toFixed(1)},${yScale(v).toFixed(1)}`;
-          });
-          const lower = [...gas].reverse().map((g) => {
-            const v = Math.min(PLOT.volMax, Math.max(PLOT.volMin, predictVolume(g) - sdMult * HC_SD));
-            return `${xScale(g).toFixed(1)},${yScale(v).toFixed(1)}`;
-          });
-          return `M ${upper.join(' L ')} L ${lower.join(' L ')} Z`;
-        };
-
-        const buildCurvePath = (sdOffset = 0) => {
-          const pts = gas.map((g) => {
-            const v = Math.min(PLOT.volMax, Math.max(PLOT.volMin, predictVolume(g) + sdOffset * HC_SD));
-            return `${xScale(g).toFixed(1)},${yScale(v).toFixed(1)}`;
-          });
-          return `M ${pts.join(' L ')}`;
-        };
-
-        // ±2 SD band
-        modelG.appendChild(createSvgEl('path', {
-          d: buildBandPath(2),
-          fill: '#3b82f6',
-          'fill-opacity': '0.075'
-        }));
-
-        // ±1 SD band
-        modelG.appendChild(createSvgEl('path', {
-          d: buildBandPath(1),
-          fill: '#3b82f6',
-          'fill-opacity': '0.13'
-        }));
-
-        // Subtle dashed ±1 SD and ±2 SD boundaries
-        [-2, -1, 1, 2].forEach((mult) => {
-          modelG.appendChild(createSvgEl('path', {
-            d: buildCurvePath(mult),
-            fill: 'none',
-            stroke: '#3b82f6',
-            'stroke-opacity': Math.abs(mult) === 1 ? '0.45' : '0.28',
-            'stroke-width': '1',
-            'stroke-dasharray': Math.abs(mult) === 1 ? '4,3' : '2,3'
-          }));
-        });
-
-        // Main HC Quadratic Curve
-        modelG.appendChild(createSvgEl('path', {
-          d: buildCurvePath(0),
-          fill: 'none',
-          stroke: '#0b4a75',
-          'stroke-width': '2.6',
-          'stroke-linecap': 'round'
-        }));
-
-        // Band labels on far right
-        const endGA = 38.75;
-        const labelData = [
-          { text: '+2 SD', offset: 2, opacity: 0.65 },
-          { text: '+1 SD', offset: 1, opacity: 0.85 },
-          { text: '−1 SD', offset: -1, opacity: 0.85 },
-          { text: '−2 SD', offset: -2, opacity: 0.65 }
-        ];
-        labelData.forEach((ld) => {
-          const v = predictVolume(endGA) + ld.offset * HC_SD;
-          if (v > PLOT.volMin + 0.6 && v < PLOT.volMax - 0.6) {
-            const t = createSvgEl('text', {
-              x: xScale(endGA) - 2,
-              y: yScale(v) + 3,
-              'text-anchor': 'end',
-              'font-size': '9.5',
-              'font-weight': '600',
-              fill: '#1e6091',
-              'fill-opacity': ld.opacity
-            });
-            t.textContent = ld.text;
-            modelG.appendChild(t);
-          }
-        });
-
-        // HC Scatter Dots
-        const hcG = document.getElementById('hc-dots-layer');
-        hcG.innerHTML = '';
-        hcPoints.forEach((pt) => {
-          hcG.appendChild(createSvgEl('circle', {
-            cx: xScale(pt.ga).toFixed(1),
-            cy: yScale(pt.vol).toFixed(1),
-            r: '3.6',
-            fill: '#3b82f6',
-            'fill-opacity': state.step === 1 ? '0.72' : '0.48',
-            stroke: '#ffffff',
-            'stroke-width': '0.6'
-          }));
-        });
-
-        // Background CHD Dots (visible in Steps 2-4)
-        const chdBgG = document.getElementById('chd-bg-dots-layer');
-        chdBgG.innerHTML = '';
-        if (state.step >= 2) {
-          chdBgPoints.forEach((pt) => {
-            chdBgG.appendChild(createSvgEl('circle', {
-              cx: xScale(pt.ga).toFixed(1),
-              cy: yScale(pt.vol).toFixed(1),
-              r: '3.5',
-              fill: '#d9483b',
-              'fill-opacity': '0.28'
-            }));
-          });
-        }
-      }
-
-      /* =========================================================
-       * 6. RENDER STEP-AWARE OVERLAYS & RIGHT SIDEBAR
-       * ========================================================= */
-      function renderInteractiveState() {
-        const ga = state.chdGA;
-        const obs = state.chdVol;
-        const pred = predictVolume(ga);
-        const residual = obs - pred;
-        const z = residual / HC_SD;
-
-        const cx = xScale(ga);
-        const cyObs = yScale(obs);
-        const cyPred = yScale(pred);
-
-        // Update draggable handle visibility & position
-        const handleG = document.getElementById('chd-handle');
-        if (state.step === 1) {
-          handleG.style.opacity = '0.28';
-        } else {
-          handleG.style.opacity = '1';
-        }
-        document.getElementById('chd-outer-ring').setAttribute('cx', cx);
-        document.getElementById('chd-outer-ring').setAttribute('cy', cyObs);
-        document.getElementById('chd-dot').setAttribute('cx', cx);
-        document.getElementById('chd-dot').setAttribute('cy', cyObs);
-
-        // Render SVG Overlays (Steps 2, 3, 4)
-        const overlayG = document.getElementById('overlay-layer');
-        overlayG.innerHTML = '';
-
-        const isNeg = residual < 0;
-        const accentColor = isNeg ? '#d9483b' : '#0d9488';
-
-        if (state.step >= 2) {
-          // Vertical projection line between Observed and Predicted
-          if (state.step === 2) {
-            overlayG.appendChild(createSvgEl('line', {
-              x1: cx, y1: cyPred, x2: cx, y2: cyObs,
-              stroke: '#0b4a75',
-              'stroke-width': '1.8',
-              'stroke-dasharray': '4,3'
-            }));
-          } else {
-            // Step 3 & 4: Bold double-ended residual arrow
-            const dist = Math.abs(cyObs - cyPred);
-            if (dist > 14) {
-              const y1 = Math.min(cyPred, cyObs) + 6;
-              const y2 = Math.max(cyPred, cyObs) - 6;
-              overlayG.appendChild(createSvgEl('line', {
-                x1: cx, y1: y1, x2: cx, y2: y2,
-                stroke: accentColor,
-                'stroke-width': '2.4',
-                'marker-start': isNeg ? 'url(#arrow-up-red)' : 'url(#arrow-up-teal)',
-                'marker-end': isNeg ? 'url(#arrow-down-red)' : 'url(#arrow-down-teal)'
-              }));
-            } else {
-              overlayG.appendChild(createSvgEl('line', {
-                x1: cx, y1: cyPred, x2: cx, y2: cyObs,
-                stroke: accentColor,
-                'stroke-width': '2.2'
-              }));
-            }
-          }
-
-          // Predicted point on HC curve (open navy circle)
-          overlayG.appendChild(createSvgEl('circle', {
-            cx: cx, cy: cyPred, r: '5.5',
-            fill: '#ffffff',
-            stroke: '#0b4a75',
-            'stroke-width': '2.4'
-          }));
-
-          // Place labels on left or right depending on GA position
-          const placeLeft = ga > 35.8;
-          const labelX = placeLeft ? cx - 14 : cx + 14;
-          const anchor = placeLeft ? 'end' : 'start';
-
-          // Compact "Predicted" callout tag
-          const predTag = createSvgEl('text', {
-            x: labelX,
-            y: cyPred + (isNeg ? -8 : 14),
-            'text-anchor': anchor,
-            'font-size': '10.5',
-            'font-weight': '700',
-            fill: '#0b4a75'
-          });
-          predTag.textContent = `Predicted: ${fmtVol(pred)}`;
-          overlayG.appendChild(predTag);
-
-          // Compact "Observed" callout tag (Step 2 & 3) or Z-score badge (Step 4)
-          if (state.step === 2 || state.step === 3) {
-            const obsTag = createSvgEl('text', {
-              x: labelX,
-              y: cyObs + (isNeg ? 16 : -10),
-              'text-anchor': anchor,
-              'font-size': '10.5',
-              'font-weight': '700',
-              fill: '#d9483b'
-            });
-            obsTag.textContent = `Observed: ${fmtVol(obs)}`;
-            overlayG.appendChild(obsTag);
-          }
-
-          // Step 3 & 4: Residual inline pill label
-          if (state.step >= 3) {
-            const midY = (cyPred + cyObs) / 2;
-            const pillText = `Residual = ${fmtSignedVol(residual)}`;
-            const pillW = 114;
-            const pillH = 20;
-            const pillX = placeLeft ? cx - pillW - 12 : cx + 12;
-            const pillY = midY - pillH / 2;
-
-            overlayG.appendChild(createSvgEl('rect', {
-              x: pillX, y: pillY, width: pillW, height: pillH, rx: 10,
-              fill: isNeg ? '#fef2f2' : '#f0fdfa',
-              stroke: accentColor,
-              'stroke-width': '1.2'
-            }));
-
-            const pillLabel = createSvgEl('text', {
-              x: pillX + pillW / 2,
-              y: pillY + 13.5,
-              'text-anchor': 'middle',
-              'font-size': '10.5',
-              'font-weight': '700',
-              fill: accentColor
-            });
-            pillLabel.textContent = pillText;
-            overlayG.appendChild(pillLabel);
-          }
-
-          // Step 4: Adjacent HC Residual SD reference bracket + inline Z-score badge
-          if (state.step === 4) {
-            // Place 1 SD reference bracket just to the opposite side of the residual pill
-            const bracketX = placeLeft ? cx + 18 : cx - 18;
-            const yTopSD = cyPred;
-            const yBotSD = yScale(pred - HC_SD);
-
-            // Bracket vertical line & caps
-            overlayG.appendChild(createSvgEl('line', {
-              x1: bracketX, y1: yTopSD, x2: bracketX, y2: yBotSD,
-              stroke: '#1e6091', 'stroke-width': '1.6'
-            }));
-            overlayG.appendChild(createSvgEl('line', {
-              x1: bracketX - 4, y1: yTopSD, x2: bracketX + 4, y2: yTopSD,
-              stroke: '#1e6091', 'stroke-width': '1.6'
-            }));
-            overlayG.appendChild(createSvgEl('line', {
-              x1: bracketX - 4, y1: yBotSD, x2: bracketX + 4, y2: yBotSD,
-              stroke: '#1e6091', 'stroke-width': '1.6'
-            }));
-
-            const sdLabel = createSvgEl('text', {
-              x: placeLeft ? bracketX + 6 : bracketX - 6,
-              y: (yTopSD + yBotSD) / 2 + 3.5,
-              'text-anchor': placeLeft ? 'start' : 'end',
-              'font-size': '10',
-              'font-weight': '700',
-              fill: '#1e6091'
-            });
-            sdLabel.textContent = `1 SD = ${HC_SD.toFixed(1)}e-05`;
-            overlayG.appendChild(sdLabel);
-
-            // Inline Z-score badge next to red CHD fetus
-            const zBadgeText = `z = ${fmtMinus(z, 2)}`;
-            const zW = 68;
-            const zH = 21;
-            const zX = placeLeft ? cx - zW - 12 : cx + 12;
-            const zY = Math.min(PLOT.bottom - zH - 4, Math.max(PLOT.top + 4, cyObs - zH / 2 + (isNeg ? 14 : -14)));
-
-            overlayG.appendChild(createSvgEl('rect', {
-              x: zX, y: zY, width: zW, height: zH, rx: 6,
-              fill: '#0b4a75'
-            }));
-
-            const zTxt = createSvgEl('text', {
-              x: zX + zW / 2,
-              y: zY + 14,
-              'text-anchor': 'middle',
-              'font-size': '11',
-              'font-weight': '800',
-              fill: '#ffffff'
-            });
-            zTxt.textContent = zBadgeText;
-            overlayG.appendChild(zTxt);
-          }
-        }
-
-        // Update Right Sidebar Readouts
-        updateSidebar(ga, obs, pred, residual, z);
-
-        // Update Standard Normal Distribution Mini-Plot
-        updateNormalPlot(z);
-      }
-
-      function updateSidebar(ga, obs, pred, residual, z) {
-        const heroZ = document.getElementById('hero-z-value');
-        const heroDesc = document.getElementById('hero-z-desc');
-        const pill = document.getElementById('z-status-pill');
-
-        heroZ.textContent = `z = ${fmtMinus(z, 2)}`;
-
-        // Color coding
-        let color = '#0b4a75';
-        let pillBg = '#e0f2fe';
-        let pillColor = '#0369a1';
-        let pillText = 'Within Norm';
-
-        if (z <= -1.5) {
-          color = '#d9483b';
-          pillBg = '#fee2e2';
-          pillColor = '#b91c1c';
-          pillText = 'Below Norm';
-        } else if (z >= 1.5) {
-          color = '#b45309';
-          pillBg = '#fef3c7';
-          pillColor = '#b45309';
-          pillText = 'Above Norm';
-        } else {
-          color = '#0d9488';
-          pillBg = '#ccfbf1';
-          pillColor = '#0f766e';
-          pillText = 'Within ±1.5 SD';
-        }
-
-        heroZ.style.color = color;
-        pill.textContent = pillText;
-        pill.style.backgroundColor = pillBg;
-        pill.style.color = pillColor;
-
-        const absZ = Math.abs(z).toFixed(2);
-        if (Math.abs(z) < 0.05) {
-          heroDesc.textContent = 'At the healthy control normative mean for GA';
-        } else if (z < 0) {
-          heroDesc.textContent = `${absZ} SD below healthy norm for GA`;
-        } else {
-          heroDesc.textContent = `${absZ} SD above healthy norm for GA`;
-        }
-
-        // Values Table
-        document.getElementById('val-ga').textContent = `${ga.toFixed(1)} wks`;
-        document.getElementById('val-obs').textContent = fmtVol(obs);
-        document.getElementById('val-pred').textContent = fmtVol(pred);
-
-        const resEl = document.getElementById('val-res');
-        resEl.textContent = fmtSignedVol(residual);
-        resEl.style.color = residual < 0 ? '#d9483b' : '#0d9488';
-
-        document.getElementById('val-sd').textContent = fmtVol(HC_SD);
-
-        // Live Formula
-        document.getElementById('live-formula').textContent =
-          `z = (${fmtSignedVol(residual)}) ÷ (${fmtVol(HC_SD)}) = ${fmtMinus(z, 2)}`;
-      }
-
-      /* =========================================================
-       * 7. STANDARD NORMAL DISTRIBUTION MINI-PLOT
-       * ========================================================= */
-      const NORM = { left: 16, right: 322, top: 14, bottom: 74, zMin: -3.5, zMax: 3.5 };
-      const nx = (z) => NORM.left + ((z - NORM.zMin) / (NORM.zMax - NORM.zMin)) * (NORM.right - NORM.left);
-      const pdf = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
-      const ny = (z) => NORM.bottom - (pdf(z) / 0.4) * (NORM.bottom - NORM.top);
-
-      function initNormalPlot() {
-        const zonesG = document.getElementById('norm-zones');
-        const axisG = document.getElementById('norm-axis');
-        zonesG.innerHTML = '';
-        axisG.innerHTML = '';
-
-        const buildZone = (zStart, zEnd, opacity) => {
-          const pts = [];
-          const n = 40;
-          pts.push(`${nx(zStart).toFixed(1)},${NORM.bottom}`);
-          for (let i = 0; i <= n; i++) {
-            const z = zStart + (i / n) * (zEnd - zStart);
-            pts.push(`${nx(z).toFixed(1)},${ny(z).toFixed(1)}`);
-          }
-          pts.push(`${nx(zEnd).toFixed(1)},${NORM.bottom}`);
-          return createSvgEl('path', {
-            d: `M ${pts.join(' L ')} Z`,
-            fill: '#3b82f6',
-            'fill-opacity': opacity
-          });
-        };
-
-        zonesG.appendChild(buildZone(-2, 2, '0.10'));
-        zonesG.appendChild(buildZone(-1, 1, '0.18'));
-
-        // Bell curve path
-        const curvePts = [];
-        for (let i = 0; i <= 80; i++) {
-          const z = NORM.zMin + (i / 80) * (NORM.zMax - NORM.zMin);
-          curvePts.push(`${nx(z).toFixed(1)},${ny(z).toFixed(1)}`);
-        }
-        document.getElementById('norm-curve').setAttribute('d', `M ${curvePts.join(' L ')}`);
-
-        // Baseline & ticks (-3 to +3)
-        axisG.appendChild(createSvgEl('line', {
-          x1: NORM.left, y1: NORM.bottom, x2: NORM.right, y2: NORM.bottom,
-          stroke: '#94a3b8', 'stroke-width': '1'
-        }));
-
-        [-3, -2, -1, 0, 1, 2, 3].forEach((t) => {
-          const x = nx(t);
-          axisG.appendChild(createSvgEl('line', {
-            x1: x, y1: NORM.bottom, x2: x, y2: NORM.bottom + 4,
-            stroke: '#64748b', 'stroke-width': '1'
-          }));
-          const lbl = createSvgEl('text', {
-            x: x,
-            y: NORM.bottom + 15,
-            'text-anchor': 'middle',
-            'font-size': '10',
-            'font-weight': t === 0 ? '700' : '500',
-            fill: t === 0 ? '#0b4a75' : '#64748b'
-          });
-          lbl.textContent = t > 0 ? `+${t}` : t < 0 ? `−${Math.abs(t)}` : '0';
-          axisG.appendChild(lbl);
-        });
-      }
-
-      function updateNormalPlot(z) {
-        const clampedZ = Math.max(-3.4, Math.min(3.4, z));
-        const x = nx(clampedZ);
-        const y = ny(clampedZ);
-
-        const line = document.getElementById('norm-marker-line');
-        line.setAttribute('x1', x);
-        line.setAttribute('x2', x);
-        line.setAttribute('y1', y);
-        line.setAttribute('y2', NORM.bottom);
-
-        const dot = document.getElementById('norm-marker-dot');
-        dot.setAttribute('cx', x);
-        dot.setAttribute('cy', y);
-
-        const pillG = document.getElementById('norm-marker-pill');
-        pillG.innerHTML = '';
-        const txt = `z = ${fmtMinus(z, 2)}`;
-        const w = 52;
-        const h = 16;
-        const px = Math.max(NORM.left, Math.min(NORM.right - w, x - w / 2));
-        const py = Math.max(2, y - 22);
-
-        pillG.appendChild(createSvgEl('rect', {
-          x: px, y: py, width: w, height: h, rx: 4,
-          fill: '#d9483b'
-        }));
-        const t = createSvgEl('text', {
-          x: px + w / 2,
-          y: py + 11.5,
-          'text-anchor': 'middle',
-          'font-size': '9.5',
-          'font-weight': '700',
-          fill: '#ffffff'
-        });
-        t.textContent = txt;
-        pillG.appendChild(t);
-      }
-
-      /* =========================================================
-       * 8. SCALE-ACCURATE POINTER DRAGGING ON SVG
-       * ========================================================= */
-      const handleEl = document.getElementById('chd-handle');
-      let isDragging = false;
-
-      function clientToSvgCoords(clientX, clientY) {
-        const rect = svg.getBoundingClientRect();
-        // Ratio accounts accurately for any CSS transform: scale(...) on the stage
-        const svgX = ((clientX - rect.left) / rect.width) * 738;
-        const svgY = ((clientY - rect.top) / rect.height) * 326;
-        return { svgX, svgY };
-      }
-
-      function updateFromPointer(e) {
-        const { svgX, svgY } = clientToSvgCoords(e.clientX, e.clientY);
-        const ga = Math.max(28.2, Math.min(38.8, xInv(svgX)));
-        const vol = Math.max(10.5, Math.min(29.5, yInv(svgY)));
-        state.chdGA = Math.round(ga * 10) / 10;
-        state.chdVol = Math.round(vol * 10) / 10;
-        renderInteractiveState();
-      }
-
-      handleEl.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        isDragging = true;
-        handleEl.classList.add('dragging');
-        handleEl.setPointerCapture(e.pointerId);
-
-        // If user drags from Step 1, auto-highlight Step 4 so live calculation is visible
-        if (state.step === 1) {
-          setStep(4);
-        }
-        updateFromPointer(e);
-      });
-
-      handleEl.addEventListener('pointermove', (e) => {
-        if (!isDragging) return;
-        e.preventDefault();
-        updateFromPointer(e);
-      });
-
-      function endDrag(e) {
-        if (!isDragging) return;
-        isDragging = false;
-        handleEl.classList.remove('dragging');
-        try { handleEl.releasePointerCapture(e.pointerId); } catch (_) {}
-      }
-
-      handleEl.addEventListener('pointerup', endDrag);
-      handleEl.addEventListener('pointercancel', endDrag);
-
-      /* =========================================================
-       * 9. INTERACTIVE CONTROLS (4 STEP CARDS, COVARIATES, RESET)
-       * ========================================================= */
-      const stepCards = document.querySelectorAll('.step-card');
-
-      function setStep(stepNum) {
-        state.step = stepNum;
-        stepCards.forEach((card) => {
-          const s = Number(card.dataset.step);
-          if (s === stepNum) {
-            card.classList.add('active');
-            card.classList.remove('inactive');
-          } else {
-            card.classList.remove('active');
-            card.classList.add('inactive');
-          }
-        });
-        renderModelAndDots();
-        renderInteractiveState();
-      }
-
-      stepCards.forEach((card) => {
-        card.addEventListener('click', () => {
-          setStep(Number(card.dataset.step));
-        });
-      });
-
-      // Sex toggle
-      document.querySelectorAll('#sex-toggle .seg-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.sex = btn.dataset.sex;
-          document.querySelectorAll('#sex-toggle .seg-btn').forEach((b) =>
-            b.classList.toggle('active', b === btn)
-          );
-          renderModelAndDots();
-          renderInteractiveState();
-        });
-      });
-
-      // Site toggle
-      document.querySelectorAll('#site-toggle .seg-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.site = btn.dataset.site;
-          document.querySelectorAll('#site-toggle .seg-btn').forEach((b) =>
-            b.classList.toggle('active', b === btn)
-          );
-          renderModelAndDots();
-          renderInteractiveState();
-        });
-      });
-
-      // Reset button
-      document.getElementById('reset-btn').addEventListener('click', () => {
-        state.sex = INITIAL_STATE.sex;
-        state.site = INITIAL_STATE.site;
-        state.chdGA = INITIAL_STATE.chdGA;
-        state.chdVol = INITIAL_STATE.chdVol;
-
-        document.querySelectorAll('#sex-toggle .seg-btn').forEach((b) =>
-          b.classList.toggle('active', b.dataset.sex === state.sex)
-        );
-        document.querySelectorAll('#site-toggle .seg-btn').forEach((b) =>
-          b.classList.toggle('active', b.dataset.site === state.site)
-        );
-        setStep(4);
-      });
-
-      /* =========================================================
-       * 10. INITIALIZE
-       * ========================================================= */
-      renderAxes();
-      initNormalPlot();
-      setStep(4);
-    })();
-  </script>
+  <div class="right">
+    <style>
+      .read{padding:10px 13px 11px}
+      .read .hdr{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+      .rows{display:flex;flex-direction:column;gap:5px}
+      .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+           border:1.4px solid var(--line);border-radius:9px;padding:5px 10px;opacity:.4;transition:all .3s}
+      .row.on{opacity:1;border-color:var(--navy2);background:#f3f9fd}
+      .row .k{font-size:11.5px;color:var(--muted)}
+      .row .v{font-size:14.5px;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+      .row.z{border-width:2px;padding:6px 10px}
+      .row.z.on{border-color:var(--red);background:#fdf2f3}
+      .row.z .k{color:var(--red);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:11px}
+      .row.z .v{font-size:25px;font-weight:700;color:var(--red);line-height:1.1}
+      .toggle{display:flex;gap:7px;align-items:flex-start;font-size:11px;color:var(--muted);
+              margin-top:8px;cursor:pointer}
+      .toggle input{margin:2px 0 0}
+      .toggle b{color:var(--ink)}
+    </style>
+    <div class="card read">
+      <div class="hdr"><span class="lbl">This fetus, right now</span>
+        <span style="font-size:11px;color:var(--muted);margin-left:auto">drag the red dot</span></div>
+      <div class="rows">
+        <div class="row" id="rGA"><span class="k">Gestational age</span><span class="v" id="vGA"></span></div>
+        <div class="row" id="rPred"><span class="k">Predicted by the HC model</span><span class="v" id="vPred"></span></div>
+        <div class="row" id="rObs"><span class="k">Observed volume</span><span class="v" id="vObs"></span></div>
+        <div class="row" id="rRes"><span class="k">Residual, observed &minus; predicted</span><span class="v" id="vRes"></span></div>
+        <div class="row" id="rSD"><span class="k">SD of HC residuals</span><span class="v" id="vSD"></span></div>
+        <div class="row z" id="rZ"><span class="k">Normative<br>z-score</span>
+          <span style="text-align:right"><span class="v" id="vZ"></span>
+          <span style="display:block;font-size:11px;color:var(--muted)" id="eqZ"></span></span></div>
+      </div>
+    </div>
+
+    <style>.dist{padding:9px 13px 7px;flex:1 1 auto;min-height:0}
+           .pct{font-size:11.5px;color:var(--muted);margin:3px 0 0}</style>
+    <div class="card dist">
+      <span class="lbl">Where that sits in the healthy distribution</span>
+      <svg id="dist" viewBox="0 0 400 124" role="img" aria-label="Normal distribution with the current z-score marked"></svg>
+      <p class="pct" id="pctTxt"></p>
+      <label class="toggle"><input type="checkbox" id="naive">
+        <span><b>Ignore gestational age.</b> Score against the overall mean instead of the model.</span></label>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---------- fit the fixed stage into whatever frame holds it ----------
+  const stage=document.getElementById('stage'), W=1152, H=576;
+  function fit(){
+    const s=Math.min(innerWidth/W, innerHeight/H, 2.5);
+    stage.style.transform='scale('+s+')';
+    stage.style.left=Math.max(0,(innerWidth-W*s)/2)+'px';
+    stage.style.top=Math.max(0,(innerHeight-H*s)/2)+'px';
+  }
+  addEventListener('resize',fit); fit();
+
+  // ---------- plot geometry ----------
+  const S={w:700,h:316,l:52,r:18,t:14,b:40};
+  const GA0=27.6, GA1=39.4, SD=1.55;
+  const curve=g=>11+1.05*(g-28)+0.035*Math.pow(g-28,2);
+  const V0=6.0, V1=31.5;
+  const X=g=>S.l+(g-GA0)/(GA1-GA0)*(S.w-S.l-S.r);
+  const Y=v=>S.h-S.b-(v-V0)/(V1-V0)*(S.h-S.b-S.t);
+  const invX=px=>GA0+(px-S.l)/(S.w-S.l-S.r)*(GA1-GA0);
+  const invY=py=>V0+(S.h-S.b-py)/(S.h-S.b-S.t)*(V1-V0);
+  const NS="http://www.w3.org/2000/svg";
+  const el=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+  let seed=20250607;
+  const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;};
+  const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+
+  const gAxes=document.getElementById('gAxes');
+  gAxes.appendChild(el('line',{x1:S.l,y1:S.h-S.b,x2:S.w-S.r,y2:S.h-S.b,stroke:'#cbd5e1','stroke-width':1.3}));
+  gAxes.appendChild(el('line',{x1:S.l,y1:S.t,x2:S.l,y2:S.h-S.b,stroke:'#cbd5e1','stroke-width':1.3}));
+  for(let g=28;g<=39;g+=2){
+    gAxes.appendChild(el('line',{x1:X(g),y1:S.h-S.b,x2:X(g),y2:S.h-S.b+5,stroke:'#cbd5e1','stroke-width':1.3}));
+    const t=el('text',{x:X(g),y:S.h-S.b+18,'text-anchor':'middle','font-size':11.5,fill:'#6b7280'});
+    t.textContent=g; gAxes.appendChild(t);
+  }
+  [10,15,20,25,30].forEach(v=>{
+    gAxes.appendChild(el('line',{x1:S.l-5,y1:Y(v),x2:S.l,y2:Y(v),stroke:'#cbd5e1','stroke-width':1.3}));
+    gAxes.appendChild(el('line',{x1:S.l,y1:Y(v),x2:S.w-S.r,y2:Y(v),stroke:'#eef2f6','stroke-width':1}));
+    const t=el('text',{x:S.l-9,y:Y(v)+4,'text-anchor':'end','font-size':11.5,fill:'#6b7280'});
+    t.textContent=v; gAxes.appendChild(t);
+  });
+
+  const gHC=document.getElementById('gHC'), hc=[];
+  for(let i=0;i<74;i++){const g=28+rnd()*11; hc.push({g:g,v:curve(g)+gauss()*SD});}
+  hc.forEach(p=>gHC.appendChild(el('circle',{cx:X(p.g),cy:Y(p.v),r:4,fill:'#9ECBE8',stroke:'#fff','stroke-width':.9})));
+
+  const pathFor=()=>{let d='';for(let g=28;g<=39.001;g+=0.1){d+=(d?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)).toFixed(1);}return d;};
+  const bandFor=k=>{let up='',dn='';
+    for(let g=28;g<=39.001;g+=0.1){up+=(up?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)+k*SD).toFixed(1);}
+    for(let g=39;g>=27.999;g-=0.1){dn+='L'+X(g).toFixed(1)+' '+Y(curve(g)-k*SD).toFixed(1);}
+    return up+dn+'Z';};
+  const gBands=document.getElementById('gBands');
+  gBands.appendChild(el('path',{d:bandFor(2),fill:'#00B4ED','fill-opacity':.10}));
+  gBands.appendChild(el('path',{d:bandFor(1),fill:'#00B4ED','fill-opacity':.18}));
+  const bl=el('text',{x:X(38.8),y:Y(curve(38.8)+1.45*SD),'font-size':11.5,fill:'#2b7fab','text-anchor':'end'});
+  bl.textContent='± 1 SD'; gBands.appendChild(bl);
+  document.getElementById('curve').setAttribute('d',pathFor());
+
+  let ga=34.4, obs=curve(34.4)-2.45*SD, step=4, naive=false;
+  const meanAll=hc.reduce((a,p)=>a+p.v,0)/hc.length;
+  const sdAll=Math.sqrt(hc.reduce((a,p)=>a+Math.pow(p.v-meanAll,2),0)/(hc.length-1));
+  const caseDot=document.getElementById('caseDot'), predDot=document.getElementById('predDot'),
+        resLine=document.getElementById('resLine'), resLabel=document.getElementById('resLabel');
+
+  const erf=x=>{const s=x<0?-1:1;x=Math.abs(x);const t=1/(1+0.3275911*x);
+    const poly=((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t;
+    return s*(1-poly*Math.exp(-x*x));};
+  const cdf=z=>0.5*(1+erf(z/Math.SQRT2));
+
+  const dist=document.getElementById('dist');
+  const DW=400,DH=124,DL=18,DR=18,DB=26,DT=20;
+  const dx=z=>DL+(z+4)/8*(DW-DL-DR);
+  const dy=p=>DH-DB-p/0.42*(DH-DB-DT);
+  const pdf=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+  let dPath='';for(let z=-4;z<=4.001;z+=0.05){dPath+=(dPath?'L':'M')+dx(z).toFixed(1)+' '+dy(pdf(z)).toFixed(1);}
+  dist.appendChild(el('path',{d:dPath+'L'+dx(4)+' '+dy(0)+'L'+dx(-4)+' '+dy(0)+'Z',fill:'#00B4ED','fill-opacity':.14}));
+  const tailPath=el('path',{fill:'#EE2C3C','fill-opacity':.30,opacity:0}); dist.appendChild(tailPath);
+  dist.appendChild(el('path',{d:dPath,fill:'none',stroke:'#004877','stroke-width':2.2}));
+  dist.appendChild(el('line',{x1:dx(-4),y1:dy(0),x2:dx(4),y2:dy(0),stroke:'#cbd5e1','stroke-width':1.3}));
+  for(let z=-3;z<=3;z++){
+    dist.appendChild(el('line',{x1:dx(z),y1:dy(0),x2:dx(z),y2:dy(0)+5,stroke:'#cbd5e1','stroke-width':1.3}));
+    const t=el('text',{x:dx(z),y:dy(0)+17,'text-anchor':'middle','font-size':10.5,fill:'#9aa5b1'});
+    t.textContent=z; dist.appendChild(t);
+  }
+  const gZ=el('g',{opacity:0}); dist.appendChild(gZ);
+  const zLine=el('line',{stroke:'#EE2C3C','stroke-width':2.4}); gZ.appendChild(zLine);
+  const zTag=el('text',{fill:'#EE2C3C','font-size':12,'font-weight':700,'text-anchor':'middle'}); gZ.appendChild(zTag);
+
+  const ids=['rGA','rPred','rObs','rRes','rSD','rZ'];
+  const onByStep={1:['rGA'],2:['rGA','rPred'],3:['rGA','rPred','rObs','rRes'],4:ids};
+
+  function setStep(n){
+    step=n;
+    [['gHC',1],['curve',2],['gCase',3],['gBands',4]].forEach(([id,k])=>
+      document.getElementById(id).setAttribute('opacity', n>=k?1:0));
+    document.querySelectorAll('.step').forEach(c=>{const k=+c.dataset.step;
+      c.classList.toggle('on',k===n); c.classList.toggle('done',k<=n);});
+    gZ.setAttribute('opacity', n>=4?1:0);
+    tailPath.setAttribute('opacity', n>=4?1:0);
+    document.getElementById('pctTxt').style.visibility = n>=4?'visible':'hidden';
+    const on=onByStep[n]||[];
+    ids.forEach(i=>document.getElementById(i).classList.toggle('on',on.includes(i)));
+    draw();
+  }
+
+  function draw(){
+    const pred = naive ? meanAll : curve(ga);
+    const sd   = naive ? sdAll : SD;
+    const res  = obs - pred, z = res/sd;
+    caseDot.setAttribute('cx',X(ga)); caseDot.setAttribute('cy',Y(obs));
+    predDot.setAttribute('cx',X(ga)); predDot.setAttribute('cy',Y(pred));
+    resLine.setAttribute('x1',X(ga)); resLine.setAttribute('x2',X(ga));
+    resLine.setAttribute('y1',Y(obs)); resLine.setAttribute('y2',Y(pred));
+    resLabel.setAttribute('x',X(ga)-14); resLabel.setAttribute('y',(Y(obs)+Y(pred))/2+4);
+    resLabel.textContent = Math.abs(Y(obs)-Y(pred))>32 ? 'residual' : '';
+    document.getElementById('vGA').textContent=ga.toFixed(1)+' wk';
+    document.getElementById('vPred').textContent=pred.toFixed(2);
+    document.getElementById('vObs').textContent=obs.toFixed(2);
+    document.getElementById('vRes').textContent=(res>=0?'+':'')+res.toFixed(2);
+    document.getElementById('vSD').textContent=sd.toFixed(2);
+    document.getElementById('vZ').textContent=(z>=0?'+':'')+z.toFixed(2);
+    document.getElementById('eqZ').textContent=(res>=0?'+':'')+res.toFixed(2)+' ÷ '+sd.toFixed(2);
+    const zc=Math.max(-3.95,Math.min(3.95,z));
+    const yTop=dy(Math.max(pdf(zc),0.075));
+    zLine.setAttribute('x1',dx(zc)); zLine.setAttribute('x2',dx(zc));
+    zLine.setAttribute('y1',dy(0)); zLine.setAttribute('y2',yTop);
+    zTag.setAttribute('x',Math.max(dx(-3.2),Math.min(dx(3.2),dx(zc))));
+    zTag.setAttribute('y',yTop-8);
+    zTag.textContent='z = '+(z>=0?'+':'')+z.toFixed(2);
+    let tp='';
+    if(zc<0){for(let v=-4;v<=zc;v+=0.04)tp+=(tp?'L':'M')+dx(v)+' '+dy(pdf(v));tp+='L'+dx(zc)+' '+dy(0)+'L'+dx(-4)+' '+dy(0)+'Z';}
+    else{for(let v=zc;v<=4;v+=0.04)tp+=(tp?'L':'M')+dx(v)+' '+dy(pdf(v));tp+='L'+dx(4)+' '+dy(0)+'L'+dx(zc)+' '+dy(0)+'Z';}
+    tailPath.setAttribute('d',tp);
+    const pct=zc<0?cdf(zc)*100:(1-cdf(zc))*100;
+    document.getElementById('pctTxt').textContent=
+      'About '+pct.toFixed(1)+'% of healthy controls fall '+(zc<0?'below':'above')+' this fetus for this region.';
+  }
+
+  const plot=document.getElementById('plot');
+  let dragging=false;
+  const pt=e=>{const r=plot.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*S.w, y:(e.clientY-r.top)/r.height*S.h};};
+  const move=e=>{ if(!dragging) return; e.preventDefault(); const p=pt(e);
+    ga=Math.max(28.1,Math.min(38.9,invX(p.x)));
+    obs=Math.max(V0+0.5,Math.min(V1-0.5,invY(p.y))); draw(); };
+  caseDot.addEventListener('pointerdown',e=>{dragging=true;caseDot.style.cursor='grabbing';
+    caseDot.setPointerCapture(e.pointerId); if(step<3) setStep(3);});
+  addEventListener('pointermove',move,{passive:false});
+  addEventListener('pointerup',()=>{dragging=false;caseDot.style.cursor='grab';});
+  plot.addEventListener('pointerdown',e=>{ if(step<3||e.target===caseDot) return;
+    const p=pt(e); if(p.x<S.l||p.x>S.w-S.r) return;
+    ga=Math.max(28.1,Math.min(38.9,invX(p.x)));
+    obs=Math.max(V0+0.5,Math.min(V1-0.5,invY(p.y))); draw(); });
+
+  document.querySelectorAll('.step').forEach(c=>
+    c.addEventListener('click',()=>setStep(+c.dataset.step)));
+  document.getElementById('naive').addEventListener('change',e=>{naive=e.target.checked;
+    document.getElementById('curve').setAttribute('d', naive
+      ? 'M'+X(28)+' '+Y(meanAll)+'L'+X(39)+' '+Y(meanAll) : pathFor());
+    document.getElementById('gBands').setAttribute('opacity', naive?0:(step>=4?1:0));
+    draw();});
+
+  setStep(4);
+})();
+</script>
+</div>
 </body>
 </html>
