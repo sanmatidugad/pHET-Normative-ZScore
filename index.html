@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Normative Z-Score Is Calculated</title>
+<style>
+  /* navy/cyan institutional palette, light surface, one accent for the case fetus */
+  :root{
+    --navy:#004877; --navy2:#005A97; --cyan:#00B4ED; --red:#EE2C3C;
+    --ink:#1f2937; --muted:#6b7280; --line:#dfe6ec; --surface:#ffffff; --bg:#f4f7fa;
+    --hc:#9ECBE8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:"Segoe UI",Calibri,system-ui,-apple-system,sans-serif;line-height:1.5}
+  h1{font-size:1.5rem;margin:0 0 .25rem;color:var(--navy)}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 40px}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:.98rem}
+  button{font:inherit;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+  .head{border-left:5px solid var(--cyan);padding-left:14px;margin-bottom:18px}
+</style>
+<header class="head">
+  <h1>How a normative z-score is calculated</h1>
+  <p class="sub">Step through it, or drag the red fetus anywhere in the plot and watch the number change.</p>
+</header>
+
+<style>
+  .steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+  .steps button{border:1.5px solid var(--line);background:var(--surface);color:var(--muted);
+      border-radius:999px;padding:8px 15px;font-size:.92rem;transition:all .18s}
+  .steps button:hover{border-color:var(--cyan)}
+  .steps button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+  .steps .play{margin-left:auto;background:var(--cyan);border-color:var(--cyan);color:#06293f;font-weight:600}
+</style>
+<nav class="steps" id="steps">
+  <button data-step="1" aria-pressed="false">1 &nbsp;Healthy controls</button>
+  <button data-step="2" aria-pressed="false">2 &nbsp;Fit the model</button>
+  <button data-step="3" aria-pressed="false">3 &nbsp;Residual</button>
+  <button data-step="4" aria-pressed="false">4 &nbsp;Divide by SD</button>
+  <button class="play" id="play">▶ Play</button>
+</nav>
+
+<style>
+  .grid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card h2{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--navy2);margin:0 0 10px}
+  svg{display:block;width:100%;height:auto;touch-action:none}
+  .cap{font-size:.84rem;color:var(--muted);margin:10px 0 0}
+  .fade{transition:opacity .5s}
+</style>
+<div class="grid">
+
+  <div class="card">
+    <h2>Regional volume against gestational age</h2>
+    <svg id="plot" viewBox="0 0 660 430" role="img" aria-label="Scatter of healthy control brain volumes against gestational age with a fitted normative curve and one CHD fetus">
+      <g id="gBands" class="fade" opacity="0"></g>
+      <g id="gAxes"></g>
+      <g id="gHC" class="fade" opacity="0"></g>
+      <path id="curve" class="fade" opacity="0" fill="none" stroke="#004877" stroke-width="3"/>
+      <g id="gCase" class="fade" opacity="0">
+        <line id="resLine" stroke="#EE2C3C" stroke-width="2.4" stroke-dasharray="6 4"/>
+        <text id="resLabel" fill="#EE2C3C" font-size="13" font-weight="700" text-anchor="end"></text>
+        <circle id="predDot" r="6.5" fill="#fff" stroke="#004877" stroke-width="2.4"/>
+        <circle id="caseDot" r="11" fill="#EE2C3C" stroke="#fff" stroke-width="2.5" style="cursor:grab"/>
+      </g>
+      <text x="330" y="424" text-anchor="middle" font-size="13.5" fill="#6b7280">Gestational age at MRI (weeks)</text>
+      <text x="16" y="215" text-anchor="middle" font-size="13.5" fill="#6b7280" transform="rotate(-90 16 215)">Regional brain volume</text>
+    </svg>
+    <p class="cap" id="plotCap">Each pale dot is one healthy control.</p>
+  </div>
+
+  <div>
+    <style>
+      .maths{display:flex;flex-direction:column;gap:9px;margin:0}
+      .row{border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;opacity:.38;transition:all .35s}
+      .row.on{opacity:1;border-color:var(--navy2);background:#f3f9fd}
+      .row .lab{font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--navy2);font-weight:700}
+      .row .val{font-size:1.02rem;font-variant-numeric:tabular-nums}
+      .row.z{border-width:2px}
+      .row.z.on{border-color:var(--red);background:#fdf2f3}
+      .row.z .lab{color:var(--red)}
+      .row.z .val{font-size:1.65rem;font-weight:700;color:var(--red)}
+      .eq{color:var(--muted);font-size:.86rem}
+    </style>
+    <div class="card">
+      <h2>This fetus, right now</h2>
+      <div class="maths">
+        <div class="row" id="rGA"><div class="lab">Gestational age</div><div class="val" id="vGA"></div></div>
+        <div class="row" id="rPred"><div class="lab">Predicted by the HC model</div><div class="val" id="vPred"></div></div>
+        <div class="row" id="rObs"><div class="lab">Observed volume</div><div class="val" id="vObs"></div></div>
+        <div class="row" id="rRes"><div class="lab">Residual</div><div class="val" id="vRes"></div><div class="eq">observed − predicted</div></div>
+        <div class="row" id="rSD"><div class="lab">SD of HC residuals</div><div class="val" id="vSD"></div></div>
+        <div class="row z" id="rZ"><div class="lab">Normative z-score</div><div class="val" id="vZ"></div><div class="eq" id="eqZ">residual ÷ SD</div></div>
+      </div>
+    </div>
+
+    <style>
+      .dist{margin-top:14px}
+      .pct{font-size:.9rem;color:var(--muted);margin:6px 0 0}
+      .opt{margin-top:14px;font-size:.9rem;color:var(--ink);display:flex;gap:9px;align-items:flex-start}
+      .opt input{margin-top:4px}
+      .opt span{color:var(--muted)}
+    </style>
+    <div class="card dist">
+      <h2>Where that sits in the healthy distribution</h2>
+      <svg id="dist" viewBox="0 0 420 180" role="img" aria-label="Normal distribution with the current z-score marked"></svg>
+      <p class="pct" id="pctTxt"></p>
+      <label class="opt">
+        <input type="checkbox" id="naive">
+        <span><b style="color:var(--ink)">Ignore gestational age.</b> Score against the overall mean volume instead of the growth model, and watch what happens to a healthy fetus at 28 or 39 weeks.</span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<style>
+  .note{margin-top:18px;border-left:4px solid var(--cyan);background:#eef7fc;border-radius:0 10px 10px 0;
+        padding:12px 16px;font-size:.9rem;color:#20405a}
+</style>
+<p class="note"><b>Illustrative data.</b> The points here are simulated to show the geometry of the calculation. In the study the model is <i>volume ~ GA + GA² + fetal sex + site</i>, fit on healthy controls only and projected onto every fetus, across 114 regional volumes.</p>
+
+<script>
+(function(){
+  const S={w:660,h:430,l:58,r:28,t:22,b:46};
+  const GA0=27.6, GA1=39.4, SD=1.55;
+  const curve=g=>2.9+0.78*(g-28)+0.030*Math.pow(g-28,2);
+  const V0=-2.4, V1=20.6;
+  const X=g=>S.l+(g-GA0)/(GA1-GA0)*(S.w-S.l-S.r);
+  const Y=v=>S.h-S.b-(v-V0)/(V1-V0)*(S.h-S.b-S.t);
+  const invX=px=>GA0+(px-S.l)/(S.w-S.l-S.r)*(GA1-GA0);
+  const invY=py=>V0+(S.h-S.b-py)/(S.h-S.b-S.t)*(V1-V0);
+  const NS="http://www.w3.org/2000/svg";
+  const el=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;};
+  let seed=20250607;
+  const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;};
+  const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+
+  // ---- static axes
+  const gAxes=document.getElementById('gAxes');
+  gAxes.appendChild(el('line',{x1:S.l,y1:S.h-S.b,x2:S.w-S.r,y2:S.h-S.b,stroke:'#cbd5e1','stroke-width':1.4}));
+  gAxes.appendChild(el('line',{x1:S.l,y1:S.t,x2:S.l,y2:S.h-S.b,stroke:'#cbd5e1','stroke-width':1.4}));
+  for(let g=28;g<=39;g+=2){
+    gAxes.appendChild(el('line',{x1:X(g),y1:S.h-S.b,x2:X(g),y2:S.h-S.b+6,stroke:'#cbd5e1','stroke-width':1.4}));
+    const t=el('text',{x:X(g),y:S.h-S.b+21,'text-anchor':'middle','font-size':12.5,fill:'#6b7280'});
+    t.textContent=g; gAxes.appendChild(t);
+  }
+
+  // ---- healthy controls + bands + curve
+  const gHC=document.getElementById('gHC'), hc=[];
+  for(let i=0;i<74;i++){const g=28+rnd()*11; hc.push({g:g,v:curve(g)+gauss()*SD});}
+  hc.forEach(p=>gHC.appendChild(el('circle',{cx:X(p.g),cy:Y(p.v),r:4.4,fill:'#9ECBE8',stroke:'#fff','stroke-width':1})));
+
+  const pathFor=off=>{let d='';for(let g=28;g<=39.001;g+=0.1){d+=(d?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)+off).toFixed(1);}return d;};
+  const bandFor=k=>{let up='',dn='';
+    for(let g=28;g<=39.001;g+=0.1){up+=(up?'L':'M')+X(g).toFixed(1)+' '+Y(curve(g)+k*SD).toFixed(1);}
+    for(let g=39;g>=27.999;g-=0.1){dn+='L'+X(g).toFixed(1)+' '+Y(curve(g)-k*SD).toFixed(1);}
+    return up+dn+'Z';};
+  const gBands=document.getElementById('gBands');
+  gBands.appendChild(el('path',{d:bandFor(2),fill:'#00B4ED','fill-opacity':.10}));
+  gBands.appendChild(el('path',{d:bandFor(1),fill:'#00B4ED','fill-opacity':.18}));
+  const bandLbl=el('text',{x:X(38.6),y:Y(curve(38.6)+1.35*SD),'font-size':12,fill:'#2b7fab','text-anchor':'end'});
+  bandLbl.textContent='± 1 SD'; gBands.appendChild(bandLbl);
+  document.getElementById('curve').setAttribute('d',pathFor(0));
+
+  // ---- the case fetus
+  let ga=34.4, obs=curve(34.4)-2.45*SD, step=0, naive=false;
+  const meanAll=hc.reduce((a,p)=>a+p.v,0)/hc.length;
+  const sdAll=Math.sqrt(hc.reduce((a,p)=>a+Math.pow(p.v-meanAll,2),0)/(hc.length-1));
+  const caseDot=document.getElementById('caseDot'), predDot=document.getElementById('predDot'),
+        resLine=document.getElementById('resLine'), resLabel=document.getElementById('resLabel');
+
+  const erf=x=>{const s=x<0?-1:1;x=Math.abs(x);
+    const t=1/(1+0.3275911*x);
+    const poly=((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t;
+    return s*(1-poly*Math.exp(-x*x));};
+  const cdf=z=>0.5*(1+erf(z/Math.SQRT2));
+
+  // ---- distribution panel
+  const dist=document.getElementById('dist');
+  const DW=420,DH=180,DL=24,DR=24,DB=38,DT=14;
+  const dx=z=>DL+(z+4)/8*(DW-DL-DR);
+  const dy=p=>DH-DB-p/0.4*(DH-DB-DT);
+  const pdf=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+  let dPath='';for(let z=-4;z<=4.001;z+=0.05){dPath+=(dPath?'L':'M')+dx(z).toFixed(1)+' '+dy(pdf(z)).toFixed(1);}
+  dist.appendChild(el('path',{d:dPath+'L'+dx(4)+' '+dy(0)+'L'+dx(-4)+' '+dy(0)+'Z',fill:'#00B4ED','fill-opacity':.14}));
+  const tailPath=el('path',{fill:'#EE2C3C','fill-opacity':.30}); dist.appendChild(tailPath);
+  dist.appendChild(el('path',{d:dPath,fill:'none',stroke:'#004877','stroke-width':2.4}));
+  dist.appendChild(el('line',{x1:dx(-4),y1:dy(0),x2:dx(4),y2:dy(0),stroke:'#cbd5e1','stroke-width':1.4}));
+  for(let z=-3;z<=3;z++){
+    dist.appendChild(el('line',{x1:dx(z),y1:dy(0),x2:dx(z),y2:dy(0)+6,stroke:'#cbd5e1','stroke-width':1.4}));
+    const t=el('text',{x:dx(z),y:dy(0)+20,'text-anchor':'middle','font-size':11.5,fill:'#9aa5b1'});t.textContent=z;dist.appendChild(t);
+  }
+  const zLine=el('line',{stroke:'#EE2C3C','stroke-width':2.6}); dist.appendChild(zLine);
+  const zTag=el('text',{fill:'#EE2C3C','font-size':13,'font-weight':700,'text-anchor':'middle'}); dist.appendChild(zTag);
+  const zAxisLbl=el('text',{x:DW/2,y:DH-4,'text-anchor':'middle','font-size':12,fill:'#6b7280'});
+  zAxisLbl.textContent='normative z-score'; dist.appendChild(zAxisLbl);
+
+  const ids=['rGA','rPred','rObs','rRes','rSD','rZ'];
+
+  function setStep(n){
+    step=n;
+    [['gHC',1],['curve',2],['gCase',3],['gBands',4]].forEach(([id,k])=>{
+      document.getElementById(id).setAttribute('opacity', n>=k?1:0);
+    });
+    document.querySelectorAll('#steps button[data-step]').forEach(b=>
+      b.setAttribute('aria-pressed', String(+b.dataset.step===n)));
+    const on={1:['rGA'],2:['rGA','rPred'],3:['rGA','rPred','rObs','rRes'],4:ids}[n]||[];
+    ids.forEach(i=>document.getElementById(i).classList.toggle('on',on.includes(i)));
+    document.getElementById('plotCap').textContent={
+      0:'Each pale dot is one healthy control.',
+      1:'Each pale dot is one healthy control. Volume climbs steeply across gestation, so a raw volume means little on its own.',
+      2:'The model is fit on healthy controls only. It is never refit on the CHD fetuses.',
+      3:'Drag the red fetus. The dashed line is the residual: observed minus what the healthy model predicted at that same gestational age.',
+      4:'Dividing the residual by the SD of the healthy residuals puts every region on one scale.'}[n];
+    draw();
+  }
+
+  function draw(){
+    const pred = naive ? meanAll : curve(ga);
+    const sd   = naive ? sdAll : SD;
+    const res  = obs - pred;
+    const z    = res / sd;
+    caseDot.setAttribute('cx',X(ga)); caseDot.setAttribute('cy',Y(obs));
+    predDot.setAttribute('cx',X(ga)); predDot.setAttribute('cy',Y(pred));
+    resLine.setAttribute('x1',X(ga)); resLine.setAttribute('x2',X(ga));
+    resLine.setAttribute('y1',Y(obs)); resLine.setAttribute('y2',Y(pred));
+    resLabel.setAttribute('x',X(ga)-15); resLabel.setAttribute('y',(Y(obs)+Y(pred))/2+4);
+    resLabel.textContent = Math.abs(Y(obs)-Y(pred))>34 ? 'residual' : '';
+    document.getElementById('vGA').textContent=ga.toFixed(1)+' weeks';
+    document.getElementById('vPred').textContent=pred.toFixed(2);
+    document.getElementById('vObs').textContent=obs.toFixed(2);
+    document.getElementById('vRes').textContent=(res>=0?'+':'')+res.toFixed(2);
+    document.getElementById('vSD').textContent=sd.toFixed(2);
+    document.getElementById('vZ').textContent=(z>=0?'+':'')+z.toFixed(2);
+    document.getElementById('eqZ').textContent=(res>=0?'+':'')+res.toFixed(2)+' ÷ '+sd.toFixed(2);
+    const zc=Math.max(-3.95,Math.min(3.95,z));
+    zLine.setAttribute('x1',dx(zc)); zLine.setAttribute('x2',dx(zc));
+    zLine.setAttribute('y1',dy(0)); zLine.setAttribute('y2',dy(Math.max(pdf(zc),0.055)));
+    zTag.setAttribute('x',Math.max(dx(-3.3),Math.min(dx(3.3),dx(zc))));
+    zTag.setAttribute('y',dy(Math.max(pdf(zc),0.055))-10);
+    zTag.textContent='z = '+(z>=0?'+':'')+z.toFixed(2);
+    let tp='';
+    if(zc<0){for(let v=-4;v<=zc;v+=0.04)tp+=(tp?'L':'M')+dx(v)+' '+dy(pdf(v));tp+='L'+dx(zc)+' '+dy(0)+'L'+dx(-4)+' '+dy(0)+'Z';}
+    else{for(let v=zc;v<=4;v+=0.04)tp+=(tp?'L':'M')+dx(v)+' '+dy(pdf(v));tp+='L'+dx(4)+' '+dy(0)+'L'+dx(zc)+' '+dy(0)+'Z';}
+    tailPath.setAttribute('d',tp);
+    const pct=zc<0?cdf(zc)*100:(1-cdf(zc))*100;
+    document.getElementById('pctTxt').textContent =
+      'About '+pct.toFixed(1)+'% of healthy controls fall '+(zc<0?'below':'above')+' this fetus for this region.';
+    zAxisLbl.textContent = naive ? 'score with no growth model' : 'normative z-score';
+  }
+
+  // ---- dragging
+  const plot=document.getElementById('plot');
+  let dragging=false;
+  const pt=e=>{const r=plot.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*S.w, y:(e.clientY-r.top)/r.height*S.h};};
+  const move=e=>{ if(!dragging) return; e.preventDefault();
+    const p=pt(e);
+    ga=Math.max(28.1,Math.min(38.9,invX(p.x)));
+    obs=Math.max(V0+0.6,Math.min(V1-0.6,invY(p.y)));
+    draw(); };
+  caseDot.addEventListener('pointerdown',e=>{dragging=true;caseDot.style.cursor='grabbing';
+    caseDot.setPointerCapture(e.pointerId); if(step<3) setStep(3);});
+  window.addEventListener('pointermove',move,{passive:false});
+  window.addEventListener('pointerup',()=>{dragging=false;caseDot.style.cursor='grab';});
+  plot.addEventListener('pointerdown',e=>{ if(step<3||e.target===caseDot) return;
+    const p=pt(e); if(p.x<S.l||p.x>S.w-S.r) return;
+    ga=Math.max(28.1,Math.min(38.9,invX(p.x)));
+    obs=Math.max(V0+0.6,Math.min(V1-0.6,invY(p.y))); draw(); });
+
+  // ---- controls
+  document.querySelectorAll('#steps button[data-step]').forEach(b=>
+    b.addEventListener('click',()=>setStep(+b.dataset.step)));
+  let timer=null;
+  document.getElementById('play').addEventListener('click',()=>{
+    if(timer){clearInterval(timer);timer=null;document.getElementById('play').textContent='▶ Play';return;}
+    let n=0; setStep(0); document.getElementById('play').textContent='❚❚ Pause';
+    timer=setInterval(()=>{ n++; setStep(n);
+      if(n>=4){clearInterval(timer);timer=null;document.getElementById('play').textContent='▶ Play';}},1500);
+  });
+  document.getElementById('naive').addEventListener('change',e=>{naive=e.target.checked;
+    document.getElementById('curve').setAttribute('d', naive
+      ? 'M'+X(28)+' '+Y(meanAll)+'L'+X(39)+' '+Y(meanAll) : pathFor(0));
+    document.getElementById('gBands').setAttribute('opacity', naive?0:(step>=4?1:0));
+    draw();});
+
+  setStep(4);
+})();
+</script>
+</div>
+</body>
+</html>
